@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web- &amp; CORS-Glossar für Einsteiger</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Web- &amp; CORS-Glossar für Dummies</h1>
+      <p class="subtitle">Einfache Erklärungen sammeln, automatisch nachschlagen und für Vercel exportieren.</p>
+    </header>
+
+    <section class="card">
+      <h2>Neuen Begriff hinzufügen</h2>
+      <div class="row">
+        <div class="input-group">
+          <input type="text" id="termInput" placeholder="z. B. API, DNS, JSON, Cookie..." />
+          <button type="button" class="btn-secondary" id="lookupBtn">Erklärung suchen</button>
+        </div>
+      </div>
+      <div class="row">
+        <textarea id="descInput" rows="3" placeholder="Einfache Erklärung eingeben oder über den Button oben automatisch laden..."></textarea>
+      </div>
+      <div class="row footer-row">
+        <span class="status" id="statusText"></span>
+        <button type="button" class="btn-primary" id="addBtn">+ Zum Glossar speichern</button>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Glossar durchsuchen..." />
+      </div>
+      <div class="export-buttons">
+        <button type="button" class="btn-outline" id="exportJsonBtn">JSON exportieren</button>
+        <button type="button" class="btn-outline" id="exportTxtBtn">TXT exportieren</button>
+        <button type="button" class="btn-outline" id="resetBtn" title="Lokale Änderungen verwerfen und glossar.json neu laden">Reset</button>
+      </div>
+    </div>
+
+    <main class="term-list" id="termList"></main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
+

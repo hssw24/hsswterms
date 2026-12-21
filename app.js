@@ -1,7 +1,8 @@
-const STORAGE_KEY = "cors_dummies_glossary_v2";
+const STORAGE_KEY = "cors_dummies_glossary_v3";
 let terms = [];
 
 const termInput = document.getElementById("termInput");
+const categoryInput = document.getElementById("categoryInput");
 const descInput = document.getElementById("descInput");
 const searchInput = document.getElementById("searchInput");
 const statusText = document.getElementById("statusText");
@@ -25,7 +26,7 @@ async function loadFromJsonFile() {
     saveTerms();
   } catch (err) {
     console.error(err);
-    setStatus("Hinweis: Bitte über einen lokalen Server (z. B. Live Server) oder Vercel öffnen, damit glossar.json geladen wird.", true);
+    setStatus("Hinweis: Bitte über einen lokalen Server (z. B. Live Server) oder Vercel öffnen.", true);
   }
 }
 
@@ -39,6 +40,67 @@ function setStatus(msg, isError = false) {
   statusText.style.color = isError ? "#dc2626" : "#64748b";
 }
 
+// Hilfsfunktion: Automatische Übersetzung (EN -> DE) über MyMemory API
+async function translateToGerman(text) {
+  try {
+    const url = `https://translated.net{encodeURIComponent(text)}&langpair=en|de`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.responseData && data.responseData.translatedText) {
+      return data.responseData.translatedText;
+    }
+  } catch (err) {
+    console.error("Übersetzung fehlgeschlagen:", err);
+  }
+  return text;
+}
+
+// Hilfsfunktion: Passende Kategorie aus Text & Beschreibung ableiten
+function detectCategory(term, desc, wikiDescription = "") {
+  const combined = `${term} ${desc} ${wikiDescription}`.toLowerCase();
+
+  if (/sicherheit|security|cors|auth|token|cookie|passwort|verschlüsselung|zugriff|policy/.test(combined)) {
+    return "Sicherheit";
+  }
+  if (/netzwerk|dns|ip|http|server|protokoll|domain|port|url|request|response|anfrage/.test(combined)) {
+    return "Netzwerk";
+  }
+  if (/api|schnittstelle|json|xml|datenbank|rest|graphql|datenformat/.test(combined)) {
+    return "Daten & APIs";
+  }
+  if (/browser|html|css|javascript|frontend|dom|skript|webseite/.test(combined)) {
+    return "Browser & Code";
+  }
+  return "Web-Grundlagen";
+}
+
+async function tryWikipediaFetch(lang, searchQuery) {
+  // 1. Direkter Treffer
+  let res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(searchQuery)}`);
+  let data = res.ok ? await res.json() : null;
+
+  // 2. Falls Begriffsklärung oder nicht gefunden -> Volltextsuche nutzen
+  if (!data || data.type === "disambiguation" || !data.extract) {
+    const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchQuery)}&srlimit=3&format=json&origin=*`;
+    const searchRes = await fetch(searchUrl);
+    const searchData = await searchRes.json();
+    const results = searchData?.query?.search || [];
+
+    for (const hit of results) {
+      const candidateRes = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title)}`);
+      if (candidateRes.ok) {
+        const candidateData = await candidateRes.json();
+        if (candidateData.extract && candidateData.type !== "disambiguation") {
+          data = candidateData;
+          break;
+        }
+      }
+    }
+  }
+
+  return data && data.extract && data.type !== "disambiguation" ? data : null;
+}
+
 async function fetchExplanation(query) {
   const cleanQuery = query.trim();
   if (!cleanQuery) {
@@ -48,35 +110,36 @@ async function fetchExplanation(query) {
 
   setStatus("Suche Erklärung im Internet...");
 
-  const languages = ["de", "en"];
-  for (const lang of languages) {
-    try {
-      const summaryUrl = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cleanQuery)}`;
-      let res = await fetch(summaryUrl);
+  // Zuerst gezielt auf Deutsch (mit IT-Kontext bei kurzen Abkürzungen wie API/DNS) suchen
+  const deQueries = cleanQuery.length <= 5
+    ? [`${cleanQuery} Informatik`, `${cleanQuery} Netzwerk`, cleanQuery]
+    : [cleanQuery, `${cleanQuery} Informatik`];
 
-      if (!res.ok) {
-        const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanQuery)}&limit=1&format=json&origin=*`;
-        const searchRes = await fetch(searchUrl);
-        const searchData = await searchRes.json();
-
-        if (searchData[1] && searchData[1].length > 0) {
-          const bestTitle = searchData[1][0];
-          res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(bestTitle)}`);
-        }
+  for (const q of deQueries) {
+    const deData = await tryWikipediaFetch("de", q);
+    if (deData) {
+      const shortText = deData.extract.split(". ").slice(0, 3).join(". ").replace(/\.\.$/, ".") + ".";
+      descInput.value = shortText;
+      if (!categoryInput.value.trim()) {
+        categoryInput.value = detectCategory(cleanQuery, shortText, deData.description || "");
       }
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data.extract && data.type !== "disambiguation") {
-          const shortText = data.extract.split(". ").slice(0, 3).join(". ") + ".";
-          descInput.value = shortText.replace(/\.\.$/, ".");
-          setStatus(`Erklärung geladen (${lang.toUpperCase()} Wikipedia). Du kannst den Text jetzt anpassen.`);
-          return;
-        }
-      }
-    } catch (err) {
-      console.error(err);
+      setStatus("Deutsche Erklärung & Kategorie geladen!");
+      return;
     }
+  }
+
+  // Fallback: Englisch suchen und automatisch ins Deutsche übersetzen
+  setStatus("Suche im englischen Wikipedia und übersetze...");
+  const enData = await tryWikipediaFetch("en", `${cleanQuery} computing`);
+  if (enData) {
+    const shortEn = enData.extract.split(". ").slice(0, 2).join(". ").replace(/\.\.$/, ".") + ".";
+    const translated = await translateToGerman(shortEn);
+    descInput.value = translated;
+    if (!categoryInput.value.trim()) {
+      categoryInput.value = detectCategory(cleanQuery, translated, enData.description || "");
+    }
+    setStatus("Englische Erklärung geladen und automatisch übersetzt!");
+    return;
   }
 
   setStatus("Keine automatische Erklärung gefunden. Bitte formuliere eine eigene.", true);
@@ -86,7 +149,8 @@ function renderTerms() {
   const filter = searchInput.value.toLowerCase().trim();
   const filtered = terms.filter(item =>
     item.term.toLowerCase().includes(filter) ||
-    item.desc.toLowerCase().includes(filter)
+    item.desc.toLowerCase().includes(filter) ||
+    (item.category && item.category.toLowerCase().includes(filter))
   );
 
   termList.innerHTML = "";
@@ -106,9 +170,20 @@ function renderTerms() {
     const header = document.createElement("div");
     header.className = "term-header";
 
+    const titleGroup = document.createElement("div");
+    titleGroup.className = "title-group";
+
     const title = document.createElement("h3");
     title.className = "term-title";
     title.textContent = item.term;
+    titleGroup.appendChild(title);
+
+    if (item.category) {
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = item.category;
+      titleGroup.appendChild(badge);
+    }
 
     const delBtn = document.createElement("button");
     delBtn.className = "btn-delete";
@@ -120,7 +195,7 @@ function renderTerms() {
     desc.className = "term-desc";
     desc.textContent = item.desc;
 
-    header.appendChild(title);
+    header.appendChild(titleGroup);
     header.appendChild(delBtn);
     article.appendChild(header);
     article.appendChild(desc);
@@ -148,6 +223,7 @@ termInput.addEventListener("keydown", (e) => {
 document.getElementById("addBtn").addEventListener("click", () => {
   const term = termInput.value.trim();
   const desc = descInput.value.trim();
+  const category = categoryInput.value.trim() || detectCategory(term, desc);
 
   if (!term || !desc) {
     setStatus("Bitte Begriff und Erklärung ausfüllen.", true);
@@ -156,14 +232,15 @@ document.getElementById("addBtn").addEventListener("click", () => {
 
   const existingIndex = terms.findIndex(t => t.term.toLowerCase() === term.toLowerCase());
   if (existingIndex >= 0) {
-    terms[existingIndex] = { term, desc };
+    terms[existingIndex] = { term, category, desc };
     setStatus(`"${term}" wurde aktualisiert.`);
   } else {
-    terms.unshift({ term, desc });
+    terms.unshift({ term, category, desc });
     setStatus(`"${term}" wurde gespeichert.`);
   }
 
   termInput.value = "";
+  categoryInput.value = "";
   descInput.value = "";
   saveTerms();
 });
@@ -185,7 +262,7 @@ document.getElementById("exportJsonBtn").addEventListener("click", () => {
 });
 
 document.getElementById("exportTxtBtn").addEventListener("click", () => {
-  const txt = terms.map(t => `${t.term}\n${"-".repeat(t.term.length)}\n${t.desc}\n`).join("\n");
+  const txt = terms.map(t => `${t.term} [${t.category || "Allgemein"}]\n${"-".repeat(t.term.length)}\n${t.desc}\n`).join("\n");
   downloadFile(txt, "glossar.txt", "text/plain;charset=utf-8");
 });
 

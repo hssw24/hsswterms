@@ -1,35 +1,42 @@
 [
   {
     "term": "CORS (Cross-Origin Resource Sharing)",
+    "category": "Sicherheit",
     "desc": "Eine Sicherheitsregel im Browser. Sie legt fest, ob eine Webseite Daten von einer fremden Internetadresse (anderer Origin) laden darf oder nicht."
   },
   {
     "term": "Origin (Herkunft)",
+    "category": "Web-Grundlagen",
     "desc": "Die genaue Adresse einer Webseite, bestehend aus Protokoll (https://), Domain (example.com) und Port (:3000). Ändert sich nur eines davon, ist es ein anderer Origin."
   },
   {
     "term": "Same-Origin-Policy (SOP)",
+    "category": "Sicherheit",
     "desc": "Die strenge Grundregel jedes Browsers: Skripte auf Seite A dürfen standardmäßig keine Daten von Seite B lesen, damit bösartige Webseiten nicht heimlich deine Daten abgreifen."
   },
   {
     "term": "HTTP-Header",
+    "category": "Netzwerk",
     "desc": "Unsichtbare Zusatzinfos (wie ein Briefumschlag), die Browser und Server bei jeder Anfrage mitschicken – z. B. wer anfragt oder welche Datenformate erlaubt sind."
   },
   {
     "term": "Preflight-Anfrage (OPTIONS)",
+    "category": "Netzwerk",
     "desc": "Eine kurze Vorab-Frage des Browsers an den Server ('Darf ich gleich echte Daten schicken?'), bevor komplexe oder verändernde Anfragen gesendet werden."
   },
   {
     "term": "fetch() / XMLHttpRequest",
+    "category": "Browser & Code",
     "desc": "JavaScript-Befehle, mit denen eine Webseite im Hintergrund Daten von einem Server nachlädt, ohne dass die ganze Seite neu geladen werden muss."
   },
   {
     "term": "Cookie & Credentials",
+    "category": "Sicherheit",
     "desc": "Kleine Merkzettel im Browser, durch die dich eine Webseite wiedererkennt (z. B. Login-Status). Bei CORS müssen diese aus Sicherheitsgründen extra freigegeben werden."
   },
   {
     "term": "Backend vs. Frontend",
+    "category": "Architektur",
     "desc": "Frontend ist alles, was du im Browser siehst und anklickst. Backend ist der Server im Hintergrund, der Daten speichert und Regeln wie CORS festlegt."
   }
 ]
-

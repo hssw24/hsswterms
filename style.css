@@ -188,11 +188,28 @@ button {
   margin-bottom: 0.5rem;
 }
 
+.title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
 .term-title {
   font-weight: 700;
   font-size: 1.15rem;
   color: var(--primary);
   margin: 0;
+}
+
+.badge {
+  background: var(--accent);
+  color: var(--primary);
+  border: 1px solid #bfdbfe;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
 }
 
 .term-desc {
